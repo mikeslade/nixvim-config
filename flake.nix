@@ -66,9 +66,27 @@
         };
         nvim = nixvim'.makeNixvimWithModule nixvimModule;
       in {
+        # `nix flake check` runs these, plus `treefmt` from treefmt-nix.
         checks = {
-          # Run `nix flake check .` to verify that your config is not broken
+          # Starts `nvim --headless` and fails on any output, and on nixvim
+          # warnings or assertions.
           default = nixvimLib.check.mkTestDerivationFromNixvimModule nixvimModule;
+
+          # The configured neovim, as `nix run .` starts it.
+          package = nvim;
+
+          # `statix check`, the lint `just check` runs.
+          statix =
+            pkgs.runCommand "statix" {
+              nativeBuildInputs = [pkgs.statix];
+              src = pkgs.lib.fileset.toSource {
+                root = ./.;
+                fileset = pkgs.lib.fileset.fileFilter (file: file.hasExt "nix") ./.;
+              };
+            } ''
+              statix check $src
+              touch $out
+            '';
         };
 
         packages = {
